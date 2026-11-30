@@ -1,3 +1,4 @@
+import { listBlocks, removeBlock } from "@/lib/server/bookingBlocks";
 import { areaTableNos, staffVenue } from "@/lib/server/tillArea";
 import { NextResponse } from "next/server";
 import { resolveCashierRestaurant } from "../_shared";
@@ -178,6 +179,7 @@ export async function GET(request) {
       bookings: decorated,
       tables: layoutRes.data || [],
       table_orders: tableOrders,
+      blocks: await listBlocks(ctx.admin, ctx.restaurantId, dayFilter || range?.from || new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10), dayFilter || range?.to || null).catch(() => []),
     });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error?.message || "Unknown error" }, { status: 500 });
@@ -316,6 +318,12 @@ export async function PATCH(request) {
       const { status: code, body: out } = await seatBooking(ctx, body);
       return NextResponse.json(out, { status: code });
     }
+    if (action === "unblock") {
+      if (ctx.isWaiter) return NextResponse.json({ ok: false, error: "Only the cashier can remove a block." }, { status: 403 });
+      await removeBlock(ctx.admin, ctx.restaurantId, body?.block_id);
+      return NextResponse.json({ ok: true });
+    }
+
     if (action === "manage") {
       const { status: code, body: out } = await manageBooking(ctx, body);
       return NextResponse.json(out, { status: code });
