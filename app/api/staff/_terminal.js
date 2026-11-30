@@ -33,7 +33,7 @@ export async function requireTerminal(request, plans = ["booking", "payments"]) 
   if (!token) return { error: reply({ ok: false, error: "unauthorized" }, 401) };
 
   const verified = await userIdFromToken(token).catch((error) => ({ error: { status: 500, message: error?.message } }));
-  if (verified.error && !(verified.error.status >= 400 && verified.error.status < 500)) return { error: serverError(verified.error) };
+  if (verified.error && verified.error.status >= 500) return { error: reply({ ok: false, error: "server_busy" }, 503) };
   if (verified.error || !verified.userId) return { error: reply({ ok: false, error: "unauthorized" }, 401) };
   const userId = verified.userId;
 
