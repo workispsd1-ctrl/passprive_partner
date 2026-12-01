@@ -14,6 +14,8 @@ import { changeTable } from "@/lib/server/changeTable";
 import { cancelPayRequest, createPayBills, createPayRequest, orderPayRequests } from "@/lib/server/payRequests";
 
 const TILL_METHODS = ["CASH", "AVOIR", "ACCOUNT"];
+const EXTERNAL_METHODS = ["CARD", "MAUCAS", "BANK"];
+const tillAllowed = (body, method) => TILL_METHODS.includes(method) || (body?.external === true && EXTERNAL_METHODS.includes(method));
 
 async function onPaymentStage(admin, restaurantId, orderId) {
   const { data, error } = await admin
@@ -273,7 +275,7 @@ export async function POST(request) {
 
     if (action === "pay_part") {
       const tillMethod = String(body?.method || "").toUpperCase();
-      if (!TILL_METHODS.includes(tillMethod)) {
+      if (!tillAllowed(body, tillMethod)) {
         return NextResponse.json({ ok: false, error: "Card and MauCas are taken on the POS. Send the payment to the POS." }, { status: 400 });
       }
       const { status, body: out } = await payBillPart(ctx.admin, ctx.restaurantId, ctx.userId, { ...body, method: tillMethod });
@@ -308,7 +310,7 @@ export async function POST(request) {
     }
 
     if (action === "settle") {
-      if (!TILL_METHODS.includes(String(body?.method || "").toUpperCase())) {
+      if (!tillAllowed(body, String(body?.method || "").toUpperCase())) {
         return NextResponse.json({ ok: false, error: "Card and MauCas are taken on the POS. Send the payment to the POS." }, { status: 400 });
       }
       const { status, body: out } = await settleTableBill(ctx.admin, ctx.restaurantId, ctx.userId, { ...body, method: String(body.method).toUpperCase() });

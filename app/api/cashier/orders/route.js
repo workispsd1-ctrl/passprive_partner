@@ -171,7 +171,7 @@ export async function POST(request) {
     const normalizedItems = priced.lines;
     const subtotal = fromCents(priced.subtotalCents);
     let orderWaiter = null;
-    if (orderType === "TABLE") {
+    {
       const picked = await resolveWaiter(ctx.admin, ctx.restaurantId, { callerId: ctx.userId, callerIsWaiter: ctx.isWaiter, waiterId: body?.waiter_id });
       if (picked.error) return NextResponse.json({ ok: false, error: picked.error }, { status: 400 });
       orderWaiter = picked.waiter;
@@ -310,6 +310,7 @@ export async function POST(request) {
       metadata: {
         source_channel: "cashier_orders",
         cashier_user_id: ctx.userId,
+        ...(orderWaiter ? { ordered_by: waiterStamp(orderWaiter) } : {}),
         takeaway: true,
       },
       accepted_at: now.toISOString(),
@@ -321,7 +322,7 @@ export async function POST(request) {
       .single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
     await queueOrderTicket(ctx.admin, ctx.restaurantId, {
-          by: ctx.userId,
+          by: ticketBy,
       orderId: null,
       tableNo: null,
       lines: normalizedItems,

@@ -53,6 +53,7 @@ export async function POST(request) {
       })
       .select("id")
       .single();
+    if (error && /day is closed/i.test(String(error.message || ""))) return reply({ ok: false, error: error.message }, 409);
     if (error) return serverError(error);
 
     return reply({ ok: true, order_id: inserted.id, items: priced.lines, total_amount: totalAmount });

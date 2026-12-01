@@ -49,7 +49,7 @@ function parseMenuJson(menuJson) {
   }
 }
 
-function menuSections(menuJson) {
+function menuSections(menuJson, withUnavailable = false) {
   let menu = menuJson;
   if (typeof menu === "string") {
     try {
@@ -71,7 +71,7 @@ function menuSections(menuJson) {
       comment_presets: [...new Set([...presets(section?.comment_presets), ...everyItem])].slice(0, 30),
       subcategories: publicSubcategories(section),
       items: (Array.isArray(section?.items) ? section.items : [])
-        .filter((item) => item?.id && item.is_available !== false && !isSoldOut(item) && (!(item.variants || []).length || publicVariants(item).length))
+        .filter((item) => item?.id && (withUnavailable || (item.is_available !== false && !isSoldOut(item))) && (!(item.variants || []).length || publicVariants(item).length))
         .map((item) => {
           const groups = publicModifierGroups(item);
           const variants = publicVariants(item);
@@ -83,6 +83,7 @@ function menuSections(menuJson) {
             subcategory_id: item.subcategory_id ? String(item.subcategory_id) : null,
             ...(groups.length ? { modifier_groups: groups } : {}),
             ...(variants.length ? { variants, price: Math.min(...variants.map((v) => v.price)) } : {}),
+            ...(item.is_available === false ? { unavailable: "off" } : isSoldOut(item) ? { unavailable: "sold_out" } : {}),
           };
         }),
     }))
@@ -351,7 +352,7 @@ export async function POST(request) {
         .eq("id", ctx.restaurantId)
         .maybeSingle();
       if (error) throw error;
-      return reply({ ok: true, sections: menuSections(data?.menu_json), menus: menuTabs(menuAreas(parseMenuJson(data?.menu_json))).map((t) => t.label) });
+      return reply({ ok: true, sections: menuSections(data?.menu_json, body?.include_unavailable === true), menus: menuTabs(menuAreas(parseMenuJson(data?.menu_json))).map((t) => t.label) });
     }
 
     if (action === "waiters") {

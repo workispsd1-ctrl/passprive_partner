@@ -17,7 +17,7 @@ function safeSections(menuObj) {
   return sections
     .map((s) => ({
       ...s,
-      items: (Array.isArray(s?.items) ? s.items : []).filter((i) => i?.is_available !== false && !isSoldOut(i)),
+      items: (Array.isArray(s?.items) ? s.items : []).map((i) => (i?.is_available === false ? { ...i, off: "Not available" } : isSoldOut(i) ? { ...i, off: "Sold out today" } : i)),
     }))
     .filter((s) => s.items.length > 0);
 }
@@ -90,7 +90,7 @@ export default function CashierOrdersPage() {
   };
   const openBill = orderType === "TABLE" ? openBills.find((b) => Number(b.table_no) === Number(tableNo)) || null : null;
   const openedById = openBill?.opened_by?.id || "";
-  const needsWaiter = orderType === "TABLE" && !me.waiter && waiters.length > 0;
+  const needsWaiter = !me.waiter && waiters.length > 0;
   useEffect(() => {
     setWaiterId(openedById);
     setWaiterMissing(false);
@@ -182,7 +182,7 @@ export default function CashierOrdersPage() {
     if (placing) return;
     if (needsWaiter && !waiterId) {
       setWaiterMissing(true);
-      setError(openBill ? "Pick the waiter who took this order." : "Pick the waiter who opened this table.");
+      setError(openBill || orderType === "PICKUP" ? "Pick the waiter who took this order." : "Pick the waiter who opened this table.");
       return;
     }
 
@@ -309,11 +309,12 @@ export default function CashierOrdersPage() {
                   const qty = qtyOf(item.id);
                   const img = Array.isArray(item.image_urls) ? item.image_urls[0] : "";
                   return (
-                    <div key={item.id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                    <div key={item.id} className={`rounded-2xl border border-slate-200 bg-white p-3 shadow-sm ${item.off ? "opacity-50" : ""}`}>
                       <div className="h-56 rounded-xl border border-slate-100 bg-slate-50 overflow-hidden">
                         {img ? <img src={img} alt={item.name} className="h-full w-full object-cover" /> : null}
                       </div>
                       <div className="mt-3 text-sm font-semibold text-slate-900 line-clamp-1">{item.name}</div>
+                      {item.off ? <div className="mt-1 inline-block rounded-md bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700">{item.off}</div> : null}
                       <div className="text-xs text-slate-500 line-clamp-2 min-h-[1.5rem]">{item.description || "No description"}</div>
                       <div className=" flex items-center justify-between">
                         <div className="text-sm font-bold text-slate-900">{money(item.price)}</div>
@@ -330,8 +331,9 @@ export default function CashierOrdersPage() {
                           {qty > 0 ? <span className="min-w-6 text-center text-sm font-semibold">{qty}</span> : null}
                           <button
                             type="button"
+                            disabled={Boolean(item.off)}
                             onClick={() => addItem(item, section)}
-                            className="h-8 w-8 rounded-lg border border-emerald-700 bg-emerald-600 text-white inline-flex items-center justify-center"
+                            className="h-8 w-8 rounded-lg border border-emerald-700 bg-emerald-600 text-white inline-flex items-center justify-center disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300"
                           >
                             <Plus className="h-4 w-4" />
                           </button>
@@ -367,6 +369,30 @@ export default function CashierOrdersPage() {
             Pickup
           </button>
         </div>
+
+        {orderType === "PICKUP" && needsWaiter ? (
+          <div className="mt-3">
+            <label className={`text-xs font-semibold ${waiterMissing ? "text-red-600" : "text-slate-600"}`}>
+              Ordered by <span className="text-red-600">*</span>
+            </label>
+            <select
+              value={waiterId}
+              onChange={(e) => {
+                setWaiterId(e.target.value);
+                setWaiterMissing(false);
+                setError("");
+              }}
+              className={`mt-1 h-10 w-full rounded-xl border bg-white px-3 text-sm ${waiterMissing ? "border-red-500" : waiterId ? "border-orange-500" : "border-slate-300"}`}
+            >
+              <option value="">Pick the waiter</option>
+              {waiters.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
 
         {orderType === "TABLE" ? (
           <div className="mt-3">
