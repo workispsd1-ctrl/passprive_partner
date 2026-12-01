@@ -116,6 +116,10 @@ async function upsertOrder(admin, ctx, body) {
   const name = String(payload.customer_name || "").trim().slice(0, 80);
   const phone = String(payload.customer_phone || "").replace(/\D/g, "");
   const loyalty = !ctx.staffUserId && Boolean(payload.order_details?.loyalty_enrolled) && name && phone.length === 8;
+  const guests = Number(payload.guest_count);
+  if (!ctx.staffUserId && (!name || !Number.isInteger(guests) || guests < 1 || guests > 99)) {
+    return fail("Please enter your name and the number of people before ordering.");
+  }
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const open = await findOpenOrder(admin, ctx.restaurant.id, ctx.tableNo, {
@@ -129,7 +133,8 @@ async function upsertOrder(admin, ctx, body) {
         .insert({
           restaurant_id: ctx.restaurant.id,
           table_no: ctx.tableNo,
-          customer_name: ctx.staffUserId ? "Staff Order" : loyalty ? name : "Guest",
+          customer_name: ctx.staffUserId ? "Staff Order" : name,
+          ...(ctx.staffUserId ? {} : { guest_count: guests }),
           customer_phone: loyalty ? phone : "",
           order_items: items,
           order_details: {
@@ -166,7 +171,7 @@ async function upsertOrder(admin, ctx, body) {
 
     const { data: current, error: currentErr } = await admin
       .from("restaurant_table_bookings")
-      .select("order_items, order_details, subtotal_amount, tax_amount, total_amount, updated_at")
+      .select("order_items, order_details, subtotal_amount, tax_amount, total_amount, updated_at, customer_name, guest_count")
       .eq("id", open.id)
       .single();
     if (currentErr) return serverError(currentErr);
@@ -182,6 +187,8 @@ async function upsertOrder(admin, ctx, body) {
     };
     if (notes) update.notes = notes;
     if (loyalty) Object.assign(update, { customer_name: name, customer_phone: phone });
+    else if (!ctx.staffUserId && (!current.customer_name || current.customer_name === "Guest")) update.customer_name = name;
+    if (!ctx.staffUserId && !Number(current.guest_count)) update.guest_count = guests;
 
     const { data: saved, error: saveErr } = await admin
       .from("restaurant_table_bookings")

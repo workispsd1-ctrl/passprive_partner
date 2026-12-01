@@ -177,6 +177,9 @@ function PublicRestaurantMenuContent() {
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [guestCount, setGuestCount] = useState("");
+  const [guestReady, setGuestReady] = useState(false);
+  const [guestError, setGuestError] = useState("");
   const [tableNo, setTableNo] = useState("");
   const [notes, setNotes] = useState("");
   const [enrollLoyalty, setEnrollLoyalty] = useState(false);
@@ -275,6 +278,14 @@ function PublicRestaurantMenuContent() {
     const savedOrderRecordId = String(sessionStorage.getItem(recordKey) || "");
     const savedCart = String(sessionStorage.getItem(cartKey) || "");
     const savedNotes = String(sessionStorage.getItem(notesKey) || "");
+    try {
+      const savedGuest = JSON.parse(sessionStorage.getItem(storageKey("public_menu_guest", restaurantId, tableForKey)) || "null");
+      if (savedGuest?.name && Number(savedGuest?.guests) > 0) {
+        setCustomerName(String(savedGuest.name));
+        setGuestCount(String(savedGuest.guests));
+        setGuestReady(true);
+      }
+    } catch {}
     if (savedSessionId) setOrderSessionId(savedSessionId);
     if (savedOrderRecordId) setOrderRecordId(savedOrderRecordId);
     if (savedNotes) setNotes(savedNotes);
@@ -576,6 +587,19 @@ function PublicRestaurantMenuContent() {
     setPromoError("");
   };
 
+  const saveGuest = () => {
+    const name = customerName.trim();
+    const guests = Number(guestCount);
+    if (!name) return setGuestError("Please enter your name.");
+    if (!Number.isInteger(guests) || guests < 1 || guests > 99) return setGuestError("Please enter the number of people at the table.");
+    setGuestError("");
+    setCustomerName(name);
+    try {
+      sessionStorage.setItem(storageKey("public_menu_guest", restaurantId, tableFromQr || tableNo || ""), JSON.stringify({ name, guests }));
+    } catch {}
+    setGuestReady(true);
+  };
+
   const placeOrder = async () => {
     setOrderError("");
 
@@ -600,6 +624,12 @@ function PublicRestaurantMenuContent() {
     }
     if (!Number.isInteger(parsedTableNo) || parsedTableNo <= 0) {
       setOrderError("Table number is required.");
+      return;
+    }
+    const parsedGuests = Number(guestCount);
+    if (!trimmedName || !Number.isInteger(parsedGuests) || parsedGuests < 1) {
+      setGuestReady(false);
+      setGuestError("Please enter your name and the number of people before ordering.");
       return;
     }
     if (enrollLoyalty) {
@@ -662,7 +692,8 @@ function PublicRestaurantMenuContent() {
         session_id: sessionIdForOrder,
         restaurant_id: trimmedRestaurantId,
         table_no: parsedTableNo,
-        customer_name: enrollLoyalty ? trimmedName : "Guest",
+        customer_name: trimmedName,
+        guest_count: parsedGuests,
         customer_phone: enrollLoyalty ? normalizedPhone : "",
         order_items: cartItems.map((it) => ({
           item_id: it.itemId,
@@ -929,6 +960,45 @@ function PublicRestaurantMenuContent() {
     );
   }
 
+  if (!guestReady && !showPaymentResult) {
+    return (
+      <div className="min-h-screen bg-slate-50 px-4 py-8">
+        <form
+          className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveGuest();
+          }}
+        >
+          <h1 className="text-xl font-bold text-slate-900">{restaurant?.name || "Menu"}</h1>
+          <p className="mt-1 text-sm text-slate-600">Welcome! Tell us who is ordering before you choose your dishes.</p>
+          <label className="mt-5 block text-sm font-medium text-slate-700" htmlFor="guest-name">Your name</label>
+          <input
+            id="guest-name"
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value.slice(0, 80))}
+            autoComplete="given-name"
+            required
+            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-base text-slate-900 outline-none focus:border-[#DA3224]"
+          />
+          <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="guest-count">Number of people</label>
+          <input
+            id="guest-count"
+            value={guestCount}
+            onChange={(e) => setGuestCount(onlyDigits(e.target.value).slice(0, 2))}
+            inputMode="numeric"
+            required
+            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-base text-slate-900 outline-none focus:border-[#DA3224]"
+          />
+          {guestError ? <p className="mt-3 text-sm text-rose-700">{guestError}</p> : null}
+          <button type="submit" className="mt-5 w-full rounded-xl bg-[#DA3224] px-4 py-3 text-base font-semibold text-white">
+            See the menu
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 pb-28">
       <div className="mx-auto max-w-5xl px-3 sm:px-5 py-4 sm:py-6">
@@ -939,6 +1009,10 @@ function PublicRestaurantMenuContent() {
             {[restaurant?.area, restaurant?.city].filter(Boolean).join(", ")}
           </p>
           <p className="mt-2 text-xs text-slate-500">Tap + to add dishes to your cart.</p>
+          <p className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+            <span>{customerName} · {guestCount} {Number(guestCount) === 1 ? "person" : "people"}</span>
+            <button type="button" onClick={() => setGuestReady(false)} className="font-semibold text-[#DA3224]">Change</button>
+          </p>
         </div>
 
         {showPaymentResult ? (
