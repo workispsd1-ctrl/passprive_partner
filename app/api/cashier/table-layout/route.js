@@ -1,7 +1,7 @@
 import { areaTableNos, staffVenue } from "@/lib/server/tillArea";
 import { NextResponse } from "next/server";
 import { setDiscount } from "@/lib/server/billDiscount";
-import { closeOnDeposit } from "@/lib/server/splitBill";
+import { addDeposit, closeOnDeposit, removeDeposit } from "@/lib/server/splitBill";
 import { cancelPaidBill, correctMethod, printCorrected, reopenPaidBill } from "@/lib/server/billCorrection";
 import { cancelBillItems, setBillItemQty, setCovers, setGuestName, voidTable, cancelGuest } from "@/lib/server/billItems";
 import { addGuest, renameGuest, setItemGuest } from "@/lib/server/billGuests";
@@ -179,7 +179,7 @@ export async function POST(request) {
     const body = await request.json();
     const action = String(body?.action || "").trim().toLowerCase();
 
-    const money = ["pay_part", "request_pos_payment", "split_to_pos", "cancel_pos_payment", "settle", "close_on_deposit", "close_offered", "correct_method", "reopen_paid", "cancel_paid"].includes(action) ||
+    const money = ["pay_part", "request_pos_payment", "split_to_pos", "cancel_pos_payment", "settle", "close_on_deposit", "close_offered", "add_deposit", "remove_deposit", "correct_method", "reopen_paid", "cancel_paid"].includes(action) ||
       (action === "update_order_state" && ["PAID", "COMPLETED"].includes(String(body?.payment_status || "").toUpperCase()));
     if (ctx.isWaiter && money) {
       return NextResponse.json({ ok: false, error: "Payments are taken by the cashier." }, { status: 403 });
@@ -245,6 +245,13 @@ export async function POST(request) {
     if (action === "close_on_deposit" || action === "close_offered") {
       const { status, body: out } = await closeOnDeposit(ctx.admin, ctx.restaurantId, ctx.userId, body);
       if (out.ok) await queueFinalPrint(ctx.admin, ctx.restaurantId, String(body?.order_id || "")).catch((e) => console.error("final bill print queue failed", e?.message));
+      return NextResponse.json(out, { status });
+    }
+
+    if (action === "add_deposit" || action === "remove_deposit") {
+      const { status, body: out } = action === "add_deposit"
+        ? await addDeposit(ctx.admin, ctx.restaurantId, ctx.userId, body)
+        : await removeDeposit(ctx.admin, ctx.restaurantId, ctx.userId, body);
       return NextResponse.json(out, { status });
     }
 

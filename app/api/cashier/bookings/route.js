@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { resolveCashierRestaurant } from "../_shared";
 import { bookingTableNo, manageBooking, seatBooking } from "@/lib/server/bookingManage";
 import { createBooking } from "@/lib/server/bookingCreate";
+import { tableName } from "@/lib/server/tableName";
 
 function parseHHMM(value) {
   const raw = String(value || "").slice(0, 5);
@@ -406,7 +407,7 @@ export async function PATCH(request) {
 
           if (clash) {
             return NextResponse.json(
-              { ok: false, error: `Table ${tableNo} is already booked at that time. Please choose a different table.` },
+              { ok: false, error: `${await tableName(ctx.admin, ctx.restaurantId, tableNo)} is already booked at that time. Please choose a different table.` },
               { status: 409 }
             );
           }

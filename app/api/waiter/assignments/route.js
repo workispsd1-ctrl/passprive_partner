@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { NOT_IN_PLAN, restaurantHasPlan } from "@/lib/server/plan";
+import { tableName } from "@/lib/server/tableName";
 
 function serverClient() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
@@ -176,7 +177,7 @@ export async function POST(request) {
           return NextResponse.json(
             {
               ok: mine, // claiming a table you already own is a no-op success
-              error: mine ? undefined : `Table ${tableNo} is already taken by ${existing.waiter_name || "another waiter"}.`,
+              error: mine ? undefined : `${await tableName(ctx.admin, ctx.restaurantId, tableNo)} is already taken by ${existing.waiter_name || "another waiter"}.`,
               owner_user_id: existing.waiter_user_id,
               owner_name: existing.waiter_name || "Waiter",
             },
