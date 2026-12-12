@@ -6,6 +6,7 @@ import { CircleCheck, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { useI18n } from "@/lib/i18n";
 import { useTillPush } from "@/lib/useTillPush";
+import { alertMerchant } from "@/lib/merchantAlerts";
 
 const LOOKBACK_MS = 120000;
 
@@ -25,7 +26,7 @@ export default function PaymentAlertNotifier() {
   const seenRef = useRef(new Set());
   const sinceRef = useRef(null);
   const pullRef = useRef(null);
-  useTillPush(() => pullRef.current?.(), ["payment_sessions"]);
+  useTillPush(() => pullRef.current?.(), ["payment_sessions"], { background: true });
   const audioRef = useRef(null);
   const unlockedRef = useRef(false);
 
@@ -78,6 +79,13 @@ export default function PaymentAlertNotifier() {
       const newest = new Date(data[0].paid_at);
       if (newest > sinceRef.current) sinceRef.current = newest;
       if (!fresh.length) return;
+      fresh.forEach((p) =>
+        alertMerchant({
+          key: `payment:${p.id}`,
+          title: `Payment received: ${money(p.amount, p.currency)}`,
+          body: [p.customer || "", p.restaurant_name || ""].filter(Boolean).join(" · "),
+        })
+      );
       setQueue((prev) => [...prev, ...fresh]);
       chime();
     };

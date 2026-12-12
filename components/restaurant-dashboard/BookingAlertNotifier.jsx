@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { useI18n } from "@/lib/i18n";
 import { useTillPush } from "@/lib/useTillPush";
+import { alertMerchant } from "@/lib/merchantAlerts";
 
 const ESCALATION_DELAY_MS = 3 * 60 * 1000;
 
@@ -58,7 +59,7 @@ export default function BookingAlertNotifier() {
   const channelRef = useRef(null);
   const pollRef = useRef(null);
   const pullRef = useRef(null);
-  useTillPush(() => pullRef.current?.(), ["restaurant_bookings"]);
+  useTillPush(() => pullRef.current?.(), ["restaurant_bookings"], { background: true });
   const audioRef = useRef(null);
   const escalationTimerRef = useRef(null);
   const activeBookingRef = useRef(null);
@@ -278,6 +279,17 @@ export default function BookingAlertNotifier() {
       const bookingId = String(booking.id);
       if (seenBookingIdsRef.current.has(bookingId)) return;
       seenBookingIdsRef.current.add(bookingId);
+      alertMerchant({
+        key: `booking:${bookingId}`,
+        title: "New booking",
+        body: [
+          booking.customer_name || "Guest",
+          booking.party_size ? `${booking.party_size} guests` : "",
+          [booking.booking_date, String(booking.booking_time || "").slice(0, 5)].filter(Boolean).join(" "),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      });
 
       setQueue((prev) => {
         const existsInQueue = prev.some((b) => String(b.id) === bookingId);

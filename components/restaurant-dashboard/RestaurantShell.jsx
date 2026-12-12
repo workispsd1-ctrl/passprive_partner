@@ -9,6 +9,7 @@ import TableOrderAlertNotifier from "./TableOrderAlertNotifier";
 import OrderRealtimeNotifier from "./OrderRealtimeNotifier";
 import PaymentAlertNotifier from "./PaymentAlertNotifier";
 import LockedPage from "./LockedPage";
+import DesktopAlertsPrompt from "@/components/ui/DesktopAlertsPrompt";
 import { fetchRestaurantPlan, isRouteLocked } from "@/lib/restaurant-partner/plan";
 import { useMobileNav } from "@/components/ui/MobileNav";
 
@@ -90,6 +91,7 @@ export default function RestaurantShell({ children }) {
             mobileNavOpen={mobileNav.open}
             onOpenMobileNav={mobileNav.toggle}
           />
+          <DesktopAlertsPrompt />
           <main className="px-4 sm:px-6 lg:px-8 py-6">{content}</main>
         </div>
       </div>

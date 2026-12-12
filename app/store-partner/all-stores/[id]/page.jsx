@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { fetchMyStoreIds } from "@/lib/store-partner/stores";
 import {
   ArrowLeft,
   Store,
@@ -339,13 +340,14 @@ export default function StoreDetailsPage() {
           return;
         }
 
+        const myStoreIds = await fetchMyStoreIds(userId);
+        if (!myStoreIds.includes(String(storeId))) throw new Error("Store not found or access denied.");
         const { data, error } = await supabaseBrowser
           .from("stores")
           .select(
             "id,name,slug,description,category,subcategory,phone,whatsapp,email,website,city,region,country,postal_code,address_line1,address_line2,is_active,is_featured,store_type,logo_url,cover_image,top_items,updated_at,created_at,owner_user_id"
           )
           .eq("id", storeId)
-          .eq("owner_user_id", userId)
           .maybeSingle();
 
         if (error) throw error;

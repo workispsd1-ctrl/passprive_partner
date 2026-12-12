@@ -34,40 +34,42 @@ async function attachStoreSubscriptionState(stores) {
 }
 
 /**
- * Loads stores the current partner can access.
- * Priority:
- * 1) store_members (recommended)
- * 2) stores.owner_user_id fallback
- * 3) stores.created_by fallback
+ * Ids of the stores the signed-in partner can manage: the stores they own as master,
+ * plus any store they were given as a branch login (store_members).
+ */
+export async function fetchMyStoreIds(userId) {
+  const [ownerRes, memberRes] = await Promise.all([
+    supabaseBrowser.from("stores").select("id").eq("owner_user_id", userId),
+    supabaseBrowser.from("store_members").select("store_id").eq("user_id", userId),
+  ]);
+  if (ownerRes.error) throw ownerRes.error;
+  if (memberRes.error) throw memberRes.error;
+  return Array.from(
+    new Set([...(ownerRes.data || []).map((r) => r.id), ...(memberRes.data || []).map((r) => r.store_id)].filter(Boolean).map(String))
+  );
+}
+
+/**
+ * Loads stores the current partner can access: owned stores (master) and branch memberships together,
+ * so a master who is also a member somewhere never loses sight of their other branches.
+ * Falls back to stores.created_by for older self-registered stores.
  */
 export async function fetchMyStores() {
   const { data: auth } = await supabaseBrowser.auth.getUser();
   const user = auth?.user;
   if (!user) throw new Error("Not logged in.");
 
-  // 1) Try membership table (recommended)
-  const memRes = await supabaseBrowser
-    .from("store_members")
-    .select(`store_id, stores:store_id(${STORE_SELECT})`)
-    .eq("user_id", user.id);
-
-  if (!memRes.error && Array.isArray(memRes.data) && memRes.data.length) {
-    const stores = memRes.data.map((row) => row?.stores || null).filter(Boolean);
-    return attachStoreSubscriptionState(stores);
+  const ids = await fetchMyStoreIds(user.id);
+  if (ids.length) {
+    const { data, error } = await supabaseBrowser
+      .from("stores")
+      .select(STORE_SELECT)
+      .in("id", ids)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return attachStoreSubscriptionState(data || []);
   }
 
-  // 2) Fallback: stores.owner_user_id
-  const { data, error } = await supabaseBrowser
-    .from("stores")
-    .select(STORE_SELECT)
-    .eq("owner_user_id", user.id)
-    .order("created_at", { ascending: false });
-
-  if (!error && Array.isArray(data) && data.length) {
-    return attachStoreSubscriptionState(data);
-  }
-
-  // 3) Fallback: stores.created_by
   const createdByRes = await supabaseBrowser
     .from("stores")
     .select(STORE_SELECT)

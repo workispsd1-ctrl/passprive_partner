@@ -314,7 +314,12 @@ function formatVisitRewards(offer) {
 function formatOfferLine(o) {
   if (o.offerKind === OFFER_KIND.VISIT) return formatVisitRewards(o);
 
-  const amt = o.discountType === "PERCENT" ? `${o.discountValue || 0}% OFF` : `MUR ${o.discountValue || 0} OFF`;
+  const amt =
+    o.discountType === "FREE"
+      ? "FREE"
+      : o.discountType === "PERCENT"
+      ? `${o.discountValue || 0}% OFF`
+      : `MUR ${o.discountValue || 0} OFF`;
   const datePart = o.startDate || o.endDate ? `Valid ${o.startDate || "-"} -> ${o.endDate || "-"}` : "No date range";
   const minBill = Number(o?.conditions?.minBillAmount);
   const minBillPart = Number.isFinite(minBill) && minBill > 0 ? `Min bill MUR ${minBill}` : "";
@@ -626,7 +631,7 @@ export default function OffersPage() {
       if (!cleaned.dishDiscount?.dishId || !cleaned.dishDiscount?.dishName) return alert("Please select a dish.");
       if (!cleaned.title?.trim()) return alert("Please enter an offer title.");
       if (!cleaned.promoCode?.trim()) return alert("Please enter a promo code.");
-      if (cleaned.discountValue === "" || Number.isNaN(Number(cleaned.discountValue))) return alert("Please enter a valid discount value.");
+      if (cleaned.discountType !== "FREE" && (cleaned.discountValue === "" || Number.isNaN(Number(cleaned.discountValue)))) return alert("Please enter a valid discount value.");
 
       const next = offers.some((o) => o.id === cleaned.id)
         ? offers.map((o) => (o.id === cleaned.id ? cleaned : o))
@@ -640,7 +645,7 @@ export default function OffersPage() {
 
     if (!cleaned.title?.trim()) return alert("Please enter an offer title.");
     if (!cleaned.promoCode?.trim()) return alert("Please enter a promo code.");
-    if (cleaned.discountValue === "" || Number.isNaN(Number(cleaned.discountValue))) return alert("Please enter a valid discount value.");
+    if (cleaned.discountType !== "FREE" && (cleaned.discountValue === "" || Number.isNaN(Number(cleaned.discountValue)))) return alert("Please enter a valid discount value.");
 
     if (kind === OFFER_KIND.TIME_SLOT) {
       if (!cleaned.slotStart || !cleaned.slotEnd) return alert("Please select slot start and end time.");
@@ -966,9 +971,15 @@ export default function OffersPage() {
                       >
                         <option value="PERCENT">Percentage</option>
                         <option value="FLAT">Flat amount</option>
+                        <option value="FREE">Free item (e.g. free dish)</option>
                       </select>
                     </div>
 
+                    {formOffer.discountType === "FREE" ? (
+                    <p className="self-center text-xs text-slate-500">
+                      No amount needed. Customers see the offer title, so start it with FREE (for example FREE DESSERT). Staff redeem it with the PIN.
+                    </p>
+                    ) : (
                     <div>
                       <p className="text-xs text-slate-600 mb-2">{formOffer.discountType === "PERCENT" ? "% OFF" : "MUR OFF"}</p>
                       <input
@@ -981,6 +992,7 @@ export default function OffersPage() {
                         className="w-full rounded-xl bg-slate-50 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-slate-200"
                       />
                     </div>
+                    )}
 
                     <div className="flex items-end">
                       <label className="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 w-full">

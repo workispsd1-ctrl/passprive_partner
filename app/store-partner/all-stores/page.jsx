@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { fetchMyStoreIds } from "@/lib/store-partner/stores";
 import {
   Plus,
   Download,
@@ -159,12 +160,14 @@ export default function StorePartnerAllStoresPage() {
           return;
         }
 
+        // Stores this login owns (master) and stores it was given as a branch login.
+        const myStoreIds = await fetchMyStoreIds(userId);
         const { data, error } = await supabaseBrowser
           .from("stores")
           .select(
             "id,name,city,category,is_active,is_featured,updated_at,created_at,slug,region,country,postal_code"
           )
-          .eq("owner_user_id", userId)
+          .in("id", myStoreIds)
           .order("updated_at", { ascending: false });
 
         if (error) throw error;

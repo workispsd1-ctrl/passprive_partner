@@ -6,6 +6,7 @@ import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { useI18n } from "@/lib/i18n";
 import { isStaffPlacedOrder } from "@/lib/staffOrder";
 import { useTillPush } from "@/lib/useTillPush";
+import { alertMerchant } from "@/lib/merchantAlerts";
 
 const TABLE_ORDER_FIELDS = [
   "id",
@@ -52,7 +53,7 @@ export default function TableOrderAlertNotifier() {
   const channelRef = useRef(null);
   const pollRef = useRef(null);
   const pullRef = useRef(null);
-  useTillPush(() => pullRef.current?.(), ["restaurant_table_bookings"]);
+  useTillPush(() => pullRef.current?.(), ["restaurant_table_bookings"], { background: true });
   const startedAtRef = useRef(new Date().toISOString());
   const seenIdsRef = useRef(new Set());
   const activeRef = useRef(null);
@@ -158,6 +159,11 @@ export default function TableOrderAlertNotifier() {
       const id = String(order.id);
       if (seenIdsRef.current.has(id)) return;
       seenIdsRef.current.add(id);
+      alertMerchant({
+        key: `table-order:${id}`,
+        title: "New table order",
+        body: [order.table_no ? `Table ${order.table_no}` : "", order.customer_name || ""].filter(Boolean).join(" · "),
+      });
 
       setQueue((prev) => {
         if (prev.some((o) => String(o.id) === id)) return prev;

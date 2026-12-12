@@ -3,6 +3,8 @@
 import StoreSidebar from "./StoreSidebar";
 import StoreTopbar from "./StoreTopbar";
 import AppointmentAlert from "./AppointmentAlert";
+import StoreActivityAlert from "./StoreActivityAlert";
+import DesktopAlertsPrompt from "@/components/ui/DesktopAlertsPrompt";
 import { useMobileNav } from "@/components/ui/MobileNav";
 
 export default function StoreShell({ children }) {
@@ -18,10 +20,12 @@ export default function StoreShell({ children }) {
 
         <div className="flex-1 min-w-0">
           <StoreTopbar mobileNavOpen={mobileNav.open} onOpenMobileNav={mobileNav.toggle} />
+          <DesktopAlertsPrompt />
           <main className="px-4 sm:px-6 lg:px-8 py-6">{children}</main>
         </div>
       </div>
       <AppointmentAlert />
+      <StoreActivityAlert />
     </div>
   );
 }

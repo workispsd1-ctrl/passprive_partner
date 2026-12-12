@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { alertMerchant } from "@/lib/merchantAlerts";
 import AppointmentActions, { APPOINTMENT_SELECT, guestConfirmedInfo, servicesLabel, slotLabel } from "./AppointmentActions";
 
 export default function AppointmentAlert() {
   const [queue, setQueue] = useState([]);
+  const seenRef = useRef(new Set());
 
   const load = useCallback(async () => {
     const { data, error } = await supabaseBrowser
@@ -17,14 +19,24 @@ export default function AppointmentAlert() {
       .gte("slot_start_at", new Date().toISOString())
       .order("created_at", { ascending: true })
       .limit(20);
-    if (!error) setQueue((data || []).filter((a) => a.cover_request_status !== "requested"));
+    if (error) return;
+    const pending = (data || []).filter((a) => a.cover_request_status !== "requested");
+    for (const a of pending) {
+      if (seenRef.current.has(a.id)) continue;
+      seenRef.current.add(a.id);
+      alertMerchant({
+        key: `appointment:${a.id}`,
+        title: "New appointment",
+        body: [a.customer_name || "Guest", slotLabel(a.slot_start_at), a.stores?.name || ""].filter(Boolean).join(" · "),
+      });
+    }
+    setQueue(pending);
   }, []);
 
   useEffect(() => {
     load();
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") load();
-    }, 20000);
+    // Keeps checking while the merchant is in another tab or app, so the alert can reach them.
+    const timer = setInterval(load, 20000);
     const onVisible = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVisible);
     return () => {

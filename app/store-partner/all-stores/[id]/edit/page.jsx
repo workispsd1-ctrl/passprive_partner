@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { fetchMyStoreIds } from "@/lib/store-partner/stores";
 import { ArrowLeft, Loader2, Save } from "lucide-react";
 
 function Card({ title, children }) {
@@ -96,13 +97,14 @@ export default function EditStorePage() {
           return;
         }
 
+        const myStoreIds = await fetchMyStoreIds(userId);
+        if (!myStoreIds.includes(String(storeId))) throw new Error("Store not found or access denied.");
         const { data, error } = await supabaseBrowser
           .from("stores")
           .select(
             "id,name,category,city,region,postal_code,address_line1,address_line2,phone,whatsapp,email,website,description,is_active,is_featured,store_type,owner_user_id"
           )
           .eq("id", storeId)
-          .eq("owner_user_id", userId)
           .maybeSingle();
 
         if (error) throw error;
@@ -174,8 +176,8 @@ export default function EditStorePage() {
           is_active: !!form.is_active,
           is_featured: !!form.is_featured,
         })
-        .eq("id", storeId)
-        .eq("owner_user_id", userId);
+        // Database policy (can_manage_store) limits this to the master or a branch login of this store.
+        .eq("id", storeId);
 
       if (error) throw error;
 

@@ -256,11 +256,13 @@ function offerTypeLabel(value) {
   const normalized = String(value || "").toLowerCase();
   if (normalized === "percentage") return "Percentage";
   if (normalized === "flat") return "Flat";
+  if (normalized === "free_item") return "Free item / consultation";
   return normalized ? toTitleCase(normalized) : "Offer";
 }
 
 function formatOfferValueLabel(offer) {
   const type = String(offer.offerType || "").toLowerCase();
+  if (type === "free_item") return offer.badgeText || offer.title || "Free";
   const numericValue = offer.discountValue === null || offer.discountValue === "" ? null : Number(offer.discountValue);
 
   if (numericValue === null || Number.isNaN(numericValue)) return "Offer details available";
@@ -505,8 +507,15 @@ function OfferEditor({ open, mode, form, saving, onChange, onClose, onSave }) {
             <select value={form.offerType} onChange={(e) => onChange("offerType", e.target.value)} className="h-11 w-full rounded-2xl border px-4 outline-none" style={{ borderColor: THEME_BORDER }}>
               <option value="flat">Flat - Fixed amount discount (MUR)</option>
               <option value="percentage">Percentage - % discount off bill</option>
+              <option value="free_item">Free item / consultation - no amount</option>
             </select>
           </label>
+          {form.offerType === "free_item" ? (
+          <div className="block self-center text-xs text-slate-500">
+            No amount needed. Customers see your badge text, so start it with FREE (for example FREE EYE CONSULTATION). Staff redeem it with the PIN.
+          </div>
+          ) : (
+          <>
           <label className="block">
             <div className="mb-2 text-sm font-medium text-slate-700">
               {form.offerType === "percentage" ? "Discount value (%)" : "Discount value (MUR)"}
@@ -532,6 +541,8 @@ function OfferEditor({ open, mode, form, saving, onChange, onClose, onSave }) {
               Leave empty for no minimum requirement
             </div>
           </label>
+          </>
+          )}
           <label className="block">
             <div className="mb-2 text-sm font-medium text-slate-700">Start date</div>
             <input value={form.startsAt} onChange={(e) => onChange("startsAt", e.target.value)} type="date" className="h-11 w-full rounded-2xl border px-4 outline-none" style={{ borderColor: THEME_BORDER }} />
@@ -898,15 +909,16 @@ export default function StorePartnerOffersRoute() {
       setSaving(true);
       setError("");
 
+      const isFreeOffer = String(editorForm.offerType || "").trim().toLowerCase() === "free_item";
       const payload = {
         store_id: selectedStoreId,
         title: String(editorForm.title || "").trim(),
         description: String(editorForm.description || "").trim() || null,
         badge_text: String(editorForm.badgeText || "").trim() || null,
         offer_type: String(editorForm.offerType || "percentage").trim().toLowerCase(),
-        discount_value: toNumberOrNull(editorForm.discountValue),
-        maximum_discount: toNumberOrNull(editorForm.maximumDiscount),
-        min_spend: toNumberOrNull(editorForm.minSpend),
+        discount_value: isFreeOffer ? null : toNumberOrNull(editorForm.discountValue),
+        maximum_discount: isFreeOffer ? null : toNumberOrNull(editorForm.maximumDiscount),
+        min_spend: isFreeOffer ? null : toNumberOrNull(editorForm.minSpend),
         start_at: toStartOfDayIsoOrNull(editorForm.startsAt),
         end_at: toEndOfDayIsoOrNull(editorForm.endsAt),
         is_active: Boolean(editorForm.isActive),
