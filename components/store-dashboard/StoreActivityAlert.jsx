@@ -1,16 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheck, ShoppingBag, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { fetchMyStoreIds } from "@/lib/store-partner/stores";
 import { alertMerchant } from "@/lib/merchantAlerts";
 
 /**
- * Store dashboard pop-up for new collection (pickup) orders and payments.
- * It keeps checking while the merchant is in their till software or another tab, so a
- * desktop notification and a flashing tab title can tell them to come back.
+ * Toasts on any store dashboard tab for new collection (pickup) orders and payments.
+ * It keeps checking while the merchant is on their till or another tab, so the toast is
+ * waiting for them when they come back.
  */
 
 const POLL_MS = 15000;
@@ -21,7 +20,10 @@ const money = (amount, currency = "MUR") =>
 
 export default function StoreActivityAlert() {
   const router = useRouter();
-  const [queue, setQueue] = useState([]);
+  const routerRef = useRef(router);
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
   const storeIdsRef = useRef([]);
   const storeNamesRef = useRef(new Map());
   const seenRef = useRef(new Set());
@@ -123,14 +125,24 @@ export default function StoreActivityAlert() {
       }
       if (!fresh.length) return;
 
-      fresh.forEach((item) =>
+      fresh.forEach((item) => {
+        const isPayment = item.kind === "payment";
         alertMerchant({
           key: item.key,
-          title: item.kind === "payment" ? `Payment received: ${money(item.amount, item.currency)}` : item.title,
-          body: [item.ref ? `#${item.ref}` : "", item.customer || "", item.store].filter(Boolean).join(" · "),
-        })
-      );
-      setQueue((prev) => [...prev, ...fresh]);
+          tone: isPayment ? "success" : "info",
+          title: isPayment ? `Payment received: ${money(item.amount, item.currency)}` : item.title,
+          body: [
+            item.ref ? `#${item.ref}` : "",
+            item.customer || "",
+            !isPayment && item.amount ? money(item.amount) : "",
+            item.store,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          viewLabel: isPayment ? "Transactions" : "View order",
+          onView: () => routerRef.current.push(isPayment ? "/store-partner/transactions" : "/store-partner/pickup-orders"),
+        });
+      });
       chime();
     };
 
@@ -154,42 +166,5 @@ export default function StoreActivityAlert() {
     };
   }, [chime]);
 
-  const current = queue[0];
-  if (!current) return null;
-
-  const dismiss = () => setQueue((prev) => prev.slice(1));
-  const open = () => {
-    dismiss();
-    router.push(current.kind === "collection" ? "/store-partner/pickup-orders" : "/store-partner/transactions");
-  };
-  const isPayment = current.kind === "payment";
-
-  return (
-    <div role="status" aria-live="polite" className="fixed bottom-4 right-4 z-[110] w-[calc(100%-2rem)] max-w-sm">
-      <div className={`overflow-hidden rounded-2xl border bg-white shadow-2xl ${isPayment ? "border-green-200" : "border-indigo-200"}`}>
-        <div className="flex items-start gap-3 p-4">
-          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${isPayment ? "bg-green-50" : "bg-indigo-50"}`}>
-            {isPayment ? <CircleCheck className="h-6 w-6 text-green-600" /> : <ShoppingBag className="h-6 w-6 text-indigo-600" />}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className={`text-xs font-semibold uppercase tracking-wide ${isPayment ? "text-green-700" : "text-indigo-700"}`}>{current.title}</div>
-            {current.amount ? <div className="mt-0.5 text-2xl font-bold text-gray-900">{money(current.amount, current.currency)}</div> : null}
-            <div className="mt-1 truncate text-sm text-gray-600">
-              {[current.ref ? `#${current.ref}` : "", current.customer || ""].filter(Boolean).join(" · ") || (isPayment ? "In-app payment" : "Customer order")}
-            </div>
-            {current.store ? <div className="truncate text-xs text-gray-400">{current.store}</div> : null}
-          </div>
-          <button type="button" onClick={dismiss} aria-label="Dismiss" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="flex items-center justify-between gap-2 border-t border-gray-100 bg-gray-50 px-4 py-2.5">
-          <span className="text-xs text-gray-500">{queue.length > 1 ? `${queue.length - 1} more` : ""}</span>
-          <button type="button" onClick={open} className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-800">
-            {isPayment ? "View transactions" : "View order"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  return null;
 }

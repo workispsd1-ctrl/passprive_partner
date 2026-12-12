@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { useI18n } from "@/lib/i18n";
 import { useTillPush } from "@/lib/useTillPush";
@@ -45,6 +46,7 @@ const BOOKING_SELECT_FIELDS = [
 
 export default function BookingAlertNotifier() {
   const { t, fmt } = useI18n();
+  const router = useRouter();
   const [activeBooking, setActiveBooking] = useState(null);
   const [queue, setQueue] = useState([]);
   const [visible, setVisible] = useState(false);
@@ -289,6 +291,7 @@ export default function BookingAlertNotifier() {
         ]
           .filter(Boolean)
           .join(" · "),
+        onView: () => router.push("/restaurant/bookings"),
       });
 
       setQueue((prev) => {

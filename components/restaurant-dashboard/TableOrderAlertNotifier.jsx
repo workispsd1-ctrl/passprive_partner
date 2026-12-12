@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { useI18n } from "@/lib/i18n";
 import { isStaffPlacedOrder } from "@/lib/staffOrder";
@@ -46,6 +47,7 @@ function toItems(v) {
 
 export default function TableOrderAlertNotifier() {
   const { t, fmt } = useI18n();
+  const router = useRouter();
   const [queue, setQueue] = useState([]);
   const [activeOrder, setActiveOrder] = useState(null);
   const [visible, setVisible] = useState(false);
@@ -163,6 +165,7 @@ export default function TableOrderAlertNotifier() {
         key: `table-order:${id}`,
         title: "New table order",
         body: [order.table_no ? `Table ${order.table_no}` : "", order.customer_name || ""].filter(Boolean).join(" · "),
+        onView: () => router.push("/restaurant/table-orders"),
       });
 
       setQueue((prev) => {

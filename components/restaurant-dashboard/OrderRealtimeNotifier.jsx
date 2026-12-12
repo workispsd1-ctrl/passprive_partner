@@ -101,6 +101,7 @@ export default function OrderRealtimeNotifier() {
           body: [o.order_number ? `#${o.order_number}` : "", o.customer_name || "", o.total_amount ? `MUR ${Number(o.total_amount).toLocaleString("en-US")}` : ""]
             .filter(Boolean)
             .join(" · "),
+          onView: () => router.push("/restaurant/orders"),
         })
       );
       setQueue((prev) => [...prev, ...fresh]);

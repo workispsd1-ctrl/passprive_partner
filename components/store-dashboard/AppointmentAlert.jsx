@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { alertMerchant } from "@/lib/merchantAlerts";
 import AppointmentActions, { APPOINTMENT_SELECT, guestConfirmedInfo, servicesLabel, slotLabel } from "./AppointmentActions";
 
 export default function AppointmentAlert() {
+  const router = useRouter();
   const [queue, setQueue] = useState([]);
   const seenRef = useRef(new Set());
 
@@ -28,10 +30,11 @@ export default function AppointmentAlert() {
         key: `appointment:${a.id}`,
         title: "New appointment",
         body: [a.customer_name || "Guest", slotLabel(a.slot_start_at), a.stores?.name || ""].filter(Boolean).join(" · "),
+        onView: () => router.push("/store-partner/appointments"),
       });
     }
     setQueue(pending);
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     load();
