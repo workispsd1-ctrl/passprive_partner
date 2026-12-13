@@ -209,7 +209,7 @@ export default function KitchenBoard() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="inline-flex h-10 min-w-12 items-center justify-center rounded-xl px-2 text-sm font-bold" style={{ background: isPickup ? "#F59E0B18" : "#FF480014", color: isPickup ? "#B45309" : "#FF4800" }}>
-              {isPickup ? (o.pickup_code || "PICK") : (Number(o.table_no) > 0 ? `T${o.table_no}` : "—")}
+              {isPickup ? (o.pickup_code || "PICK") : (Number(o.table_no) > 0 ? o.table_label || `T${o.table_no}` : "—")}
             </span>
             <div>
               <div className="text-sm font-semibold text-slate-900">{isPickup ? (o.order_number || `#${String(o.id).slice(0, 6).toUpperCase()}`) : `#${String(o.id).slice(0, 6).toUpperCase()}`}</div>

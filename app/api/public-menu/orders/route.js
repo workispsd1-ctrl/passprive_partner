@@ -156,6 +156,7 @@ async function upsertOrder(admin, ctx, body) {
       if (error && /day is closed/i.test(String(error.message || ""))) {
         return NextResponse.json({ ok: false, error: "The restaurant is not taking table orders right now. Please ask a member of staff." }, { status: 409 });
       }
+      if (error?.code === "23505") continue;
       if (error) return serverError(error);
       await queueOrderTicket(admin, ctx.restaurant.id, {
         orderId: data.id,

@@ -311,14 +311,27 @@ export async function PATCH(request) {
     const body = await request.json();
     const action = String(body?.action || "status").trim().toLowerCase();
     const id = String(body?.id || "").trim();
-    if (action === "seat") {
+    const seat = async (input) => {
       const venue = await staffVenue(ctx.admin, ctx);
-      if (venue && body?.table_no != null && body?.table_no !== "" && !(await areaTableNos(ctx.admin, ctx.restaurantId, venue.area.id)).has(Number(body.table_no))) {
+      if (venue && input?.table_no != null && input?.table_no !== "" && !(await areaTableNos(ctx.admin, ctx.restaurantId, venue.area.id)).has(Number(input.table_no))) {
         return NextResponse.json({ ok: false, error: "This table belongs to another area." }, { status: 403 });
       }
-      const { status: code, body: out } = await seatBooking(ctx, body);
+      const { status: code, body: out } = await seatBooking(ctx, input);
       return NextResponse.json(out, { status: code });
+    };
+    const arriving = String(body?.status || "").trim().toLowerCase() === "completed";
+    if (action === "seat") return seat(body);
+    if (action === "manage" && arriving) {
+      const rest = { ...body };
+      delete rest.status;
+      delete rest.waiter_id;
+      if (Object.keys(rest).some((k) => !["action", "id"].includes(k))) {
+        const { status: code, body: out } = await manageBooking(ctx, rest);
+        if (!out?.ok) return NextResponse.json(out, { status: code });
+      }
+      return seat({ id, waiter_id: body?.waiter_id });
     }
+    if (action === "status" && arriving) return seat({ id });
     if (action === "unblock") {
       if (ctx.isWaiter) return NextResponse.json({ ok: false, error: "Only the cashier can remove a block." }, { status: 403 });
       await removeBlock(ctx.admin, ctx.restaurantId, body?.block_id);

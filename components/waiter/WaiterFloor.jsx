@@ -258,7 +258,7 @@ export default function WaiterFloor() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-xl bg-[#FF4800]/10 px-2 text-sm font-bold text-[#FF4800]">
-              {Number(o.table_no) > 0 ? `T${o.table_no}` : "—"}
+              {Number(o.table_no) > 0 ? o.table_label || `T${o.table_no}` : "—"}
             </span>
             <div>
               <div className="text-sm font-semibold text-slate-900">#{String(o.id).slice(0, 6).toUpperCase()}</div>

@@ -283,6 +283,7 @@ export async function POST(request) {
         .insert(payload)
         .select("id, table_no, total_amount, booking_status, payment_status")
         .single();
+      if (error?.code === "23505") return NextResponse.json({ ok: false, error: "This table already has an open bill. Refresh and add to it." }, { status: 409 });
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
       await queueOrderTicket(ctx.admin, ctx.restaurantId, {
           by: ticketBy, orderId: data.id, tableNo, lines: normalizedItems, notes, source: "Till" });

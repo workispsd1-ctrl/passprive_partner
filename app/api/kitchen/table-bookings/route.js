@@ -80,12 +80,16 @@ export async function GET(request) {
     const ctx = await resolveRestaurant(token);
     if (ctx.error) return NextResponse.json({ ok: false, error: ctx.error }, { status: ctx.status });
 
-    const { data, error } = await ctx.admin
-      .from("restaurant_table_bookings")
-      .select("id,table_no,customer_name,customer_phone,order_items,order_details,total_amount,payment_status,booking_status,notes,created_at,updated_at,session_id,source")
-      .eq("restaurant_id", ctx.restaurantId)
-      .order("created_at", { ascending: false })
-      .limit(200);
+    const [{ data, error }, { data: layout }] = await Promise.all([
+      ctx.admin
+        .from("restaurant_table_bookings")
+        .select("id,table_no,customer_name,customer_phone,order_items,order_details,total_amount,payment_status,booking_status,notes,created_at,updated_at,session_id,source")
+        .eq("restaurant_id", ctx.restaurantId)
+        .order("created_at", { ascending: false })
+        .limit(200),
+      ctx.admin.from("restaurant_table_layouts").select("table_no, label").eq("restaurant_id", ctx.restaurantId),
+    ]);
+    const labels = new Map((layout || []).map((t) => [Number(t.table_no), t.label]));
 
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
 
@@ -96,7 +100,7 @@ export async function GET(request) {
         name: ctx.restaurantName,
         logo: ctx.restaurantLogo,
       },
-      orders: (data || []).filter((o) => !isQrPending(o)),
+      orders: (data || []).filter((o) => !isQrPending(o)).map((o) => ({ ...o, table_label: labels.get(Number(o.table_no)) || null })),
     });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error?.message || "Unknown error" }, { status: 500 });
