@@ -1,5 +1,6 @@
 import { areaTableNos, staffVenue } from "@/lib/server/tillArea";
 import { NextResponse } from "next/server";
+import { tableColor } from "@/lib/restaurant-partner/tableColors";
 import { setDiscount } from "@/lib/server/billDiscount";
 import { addDeposit, closeOnDeposit, removeDeposit, removePart } from "@/lib/server/splitBill";
 import { cancelPaidBill, correctMethod, printCorrected, reopenPaidBill } from "@/lib/server/billCorrection";
@@ -74,7 +75,7 @@ export async function GET(request) {
         .order("table_no", { ascending: true });
 
     const [firstLayoutRes, areasRes, ordersRes] = await Promise.all([
-      loadLayout("id, table_no, label, shape, capacity, pos_x, pos_y, area_id, attached_to, attached_auto_release, rotation"),
+      loadLayout("id, table_no, label, shape, capacity, pos_x, pos_y, area_id, attached_to, attached_auto_release, rotation, color"),
       ctx.admin
         .from("restaurant_table_areas")
         .select("id, name, kind, sort_order, created_at, floor_objects, table_scale")
@@ -88,6 +89,7 @@ export async function GET(request) {
     ]);
 
     let layoutRes = firstLayoutRes;
+    if (layoutRes.error?.code === "42703") layoutRes = await loadLayout("id, table_no, label, shape, capacity, pos_x, pos_y, area_id, attached_to, attached_auto_release, rotation");
     if (layoutRes.error?.code === "42703") layoutRes = await loadLayout("id, table_no, label, shape, capacity, pos_x, pos_y, area_id, attached_to, attached_auto_release");
     if (layoutRes.error?.code === "42703") layoutRes = await loadLayout("id, table_no, label, shape, capacity, pos_x, pos_y, area_id");
     if (layoutRes.error?.code === "42703") layoutRes = await loadLayout("id, table_no, label, shape, capacity, pos_x, pos_y");
@@ -199,6 +201,22 @@ export async function POST(request) {
     const paysNow = ["pay_part", "request_pos_payment", "split_to_pos"].includes(action) || (action === "update_order_state" && String(body?.payment_status || "").toUpperCase() === "PAID" && !body?.booking_status);
     if (paysNow && !(await onPaymentStage(ctx.admin, ctx.restaurantId, String(body?.order_id || "")))) {
       return NextResponse.json({ ok: false, error: "Move this table to On payment first." }, { status: 409 });
+    }
+
+    if (action === "set_table_color") {
+      if (ctx.isWaiter) return NextResponse.json({ ok: false, error: "Only the cashier can change table colours." }, { status: 403 });
+      const raw = body?.color == null || body?.color === "" ? null : String(body.color).toUpperCase();
+      const color = tableColor(raw);
+      if (raw && !color) return NextResponse.json({ ok: false, error: "Pick one of the table colours." }, { status: 400 });
+      const { data, error } = await ctx.admin
+        .from("restaurant_table_layouts")
+        .update({ color, updated_at: new Date().toISOString() })
+        .eq("id", String(body?.table_id || ""))
+        .eq("restaurant_id", ctx.restaurantId)
+        .select("id, color");
+      if (error) return NextResponse.json({ ok: false, error: error.code === "42703" ? "Table colours are not set up yet." : error.message }, { status: 400 });
+      if (!data?.length) return NextResponse.json({ ok: false, error: "Table not found." }, { status: 404 });
+      return NextResponse.json({ ok: true, table: data[0] });
     }
 
     if (action === "set_guest_name") {

@@ -27,6 +27,7 @@ import { AREA_KINDS, areaKindMeta as kindMeta, sortAreas } from "@/lib/restauran
 import { toast } from "sonner";
 import FloorItems from "@/components/restaurant-dashboard/FloorItems";
 import { FLOOR_ITEMS, floorItemMeta, resizeTables, snapPosition, zoomFloor } from "@/lib/restaurant-partner/floorItems";
+import { TABLE_COLORS, tableColor } from "@/lib/restaurant-partner/tableColors";
 
 const SHAPES = [
   { value: "circle", label: "Round" },
@@ -105,7 +106,7 @@ function findFreeSpot(areaTables) {
   return { x: 50, y: 50 };
 }
 
-function TableShape({ shape, capacity, label, sublabel, scale = 1, rotation = 0, className = "", style }) {
+function TableShape({ shape, capacity, label, sublabel, scale = 1, rotation = 0, color = null, className = "", style }) {
   const size = sizeForShape(shape, capacity);
   const chairs = chairPositions(shape, capacity);
   return (
@@ -116,6 +117,7 @@ function TableShape({ shape, capacity, label, sublabel, scale = 1, rotation = 0,
         height: size.h * scale,
         borderRadius: shape === "circle" ? 999 : 14 * scale,
         transform: rotation ? `rotate(${rotation}deg)` : undefined,
+        ...(color ? { backgroundColor: color } : {}),
         ...style,
       }}
     >
@@ -729,6 +731,7 @@ function TableEditor({ table, areas, saving, onSave, onDelete, onClose, onPrevie
     capacity: table.capacity,
     area_id: table.area_id || "",
     rotation: Number(table.rotation) || 0,
+    color: tableColor(table.color),
   };
   const [draft, setDraft] = useState(start);
 
@@ -737,11 +740,12 @@ function TableEditor({ table, areas, saving, onSave, onDelete, onClose, onPrevie
     draft.shape !== table.shape ||
     draft.capacity !== table.capacity ||
     draft.area_id !== (table.area_id || "") ||
-    draft.rotation !== (Number(table.rotation) || 0);
+    draft.rotation !== (Number(table.rotation) || 0) ||
+    draft.color !== tableColor(table.color);
 
   useEffect(() => {
-    onPreview?.(dirty ? { shape: draft.shape, capacity: draft.capacity, rotation: draft.rotation, label: draft.label } : null);
-  }, [dirty, draft.shape, draft.capacity, draft.rotation, draft.label, onPreview]);
+    onPreview?.(dirty ? { shape: draft.shape, capacity: draft.capacity, rotation: draft.rotation, label: draft.label, color: draft.color } : null);
+  }, [dirty, draft.shape, draft.capacity, draft.rotation, draft.label, draft.color, onPreview]);
 
   useEffect(() => () => onPreview?.(null), [onPreview]);
 
@@ -754,6 +758,7 @@ function TableEditor({ table, areas, saving, onSave, onDelete, onClose, onPrevie
       capacity: draft.capacity,
       area_id: draft.area_id || null,
       rotation: draft.rotation,
+      color: draft.color,
     });
 
   return (
@@ -822,6 +827,27 @@ function TableEditor({ table, areas, saving, onSave, onDelete, onClose, onPrevie
             </button>
           ) : null}
         </div>
+      </Field>
+
+      <Field label="Colour">
+        <div className="flex flex-wrap gap-2">
+          {TABLE_COLORS.map((c) => {
+            const on = draft.color === c.value;
+            return (
+              <button
+                key={c.label}
+                type="button"
+                title={c.label}
+                aria-label={`${c.label} colour`}
+                aria-pressed={on}
+                onClick={() => setDraft((d) => ({ ...d, color: c.value }))}
+                className={`h-9 w-9 rounded-full border ${on ? "ring-2 ring-[#FF4800] ring-offset-2 border-transparent" : "border-gray-300 hover:border-gray-400"}`}
+                style={{ backgroundColor: c.hex }}
+              />
+            );
+          })}
+        </div>
+        <p className="mt-1.5 text-xs text-gray-500">Shown when the table is free. Seated and blocked tables keep their status colour.</p>
       </Field>
 
       {dirty ? <p className="text-xs text-gray-500">Previewing on the plan. Save to keep it, or Cancel to undo.</p> : null}
@@ -939,7 +965,7 @@ export default function RestaurantTableLayoutPage() {
         supabaseBrowser.from("restaurants").select("menu_areas:menu_json->menu_areas").eq("id", rid).maybeSingle(),
         supabaseBrowser
           .from("restaurant_table_layouts")
-          .select("id, table_no, label, shape, capacity, pos_x, pos_y, area_id, rotation")
+          .select("id, table_no, label, shape, capacity, pos_x, pos_y, area_id, rotation, color")
           .eq("restaurant_id", rid)
           .order("table_no", { ascending: true }),
       ]);
@@ -956,6 +982,7 @@ export default function RestaurantTableLayoutPage() {
         pos_x: Number(row.pos_x) || 10,
         pos_y: Number(row.pos_y) || 10,
         rotation: Number(row.rotation) || 0,
+        color: tableColor(row.color),
       }));
       setAreas(nextAreas);
       setTables(nextTables);
@@ -1164,7 +1191,7 @@ export default function RestaurantTableLayoutPage() {
         const { data, error } = await supabaseBrowser
           .from("restaurant_table_layouts")
           .insert(rows)
-          .select("id, table_no, label, shape, capacity, pos_x, pos_y, area_id, rotation");
+          .select("id, table_no, label, shape, capacity, pos_x, pos_y, area_id, rotation, color");
         if (error) throw error;
         setTables((prev) => [...prev, ...(data || []).map((r) => ({ ...r, pos_x: Number(r.pos_x), pos_y: Number(r.pos_y) }))]);
       }
@@ -1331,7 +1358,7 @@ export default function RestaurantTableLayoutPage() {
       const { data, error } = await supabaseBrowser
         .from("restaurant_table_layouts")
         .insert({ restaurant_id: restaurantId, ...values, pos_x: spot.x, pos_y: spot.y })
-        .select("id, table_no, label, shape, capacity, pos_x, pos_y, area_id, rotation")
+        .select("id, table_no, label, shape, capacity, pos_x, pos_y, area_id, rotation, color")
         .single();
       if (error) throw error;
       const row = { ...data, pos_x: Number(data.pos_x), pos_y: Number(data.pos_y) };
@@ -1772,6 +1799,7 @@ export default function RestaurantTableLayoutPage() {
                       sublabel={`${t.capacity} seats`}
                       scale={canvasScale * tableScale}
                       rotation={Number(t.rotation) || 0}
+                      color={tableColor(t.color)}
                       className={`transition-shadow ${
                         isSelected
                           ? "ring-2 ring-[#FF4800] shadow-[0_12px_28px_rgba(255,72,0,0.22)]"

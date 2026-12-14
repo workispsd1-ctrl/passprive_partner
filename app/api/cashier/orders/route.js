@@ -199,7 +199,7 @@ export async function POST(request) {
         const pricedGuest = guests.length ? priceLines(rawLines, index, { guests, allowDiscount: true })?.lines || normalizedItems : normalizedItems;
         const guestLines = bill ? pricedGuest.map((l) => priceLine(l, bill)) : pricedGuest;
         const mergedItems = mergeLines(openExisting.order_items, guestLines);
-        const sums = totalsOf(mergedItems);
+        const sums = totalsOf(mergedItems, prevDetails);
         const nextSubtotal = sums.subtotal_amount;
         const nextTax = sums.tax_amount;
         const nextTotal = sums.total_amount;

@@ -7,6 +7,7 @@ import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { areaKindMeta, sortAreas } from "@/lib/restaurant-partner/tableAreas";
 import { toast } from "sonner";
 import { extrasText } from "@/components/menu/LineExtras";
+import { tableColor } from "@/lib/restaurant-partner/tableColors";
 
 const BLOCK_KEY_PREFIX = "cashier_blocked_tables_";
 const JOIN_KEY_PREFIX = "cashier_joined_tables_";
@@ -596,7 +597,7 @@ export default function CashierTableLayoutPage() {
                       ? "#e2e8f0"
                       : active
                         ? "linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%)"
-                        : "#ffffff",
+                        : tableColor(t.color) || "#ffffff",
                     borderColor: blockedNow ? "#64748b" : active ? "#86efac" : "#d1d5db",
                     boxShadow: active
                       ? "0 0 0 4px rgba(34,197,94,0.14)"
